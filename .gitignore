@@ -1,7 +1,9 @@
-/__pycache__
-assets/satelite.mp4
+__pycache__/
+.pytest_cache/
 territory.geojson
-7deMarzo.py
-Villa.jpg
+Heatmap*.jpg
 groundTrack.png
 satelite.mp4
+assets/satelite.mp4
+*.db
+CHANGES.tex

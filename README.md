@@ -8,12 +8,13 @@ This project focuses on the simulation and analysis of a CubeSat constellation d
 
 The simulated satellites are equipped with a **multispectral imaging payload**, enabling potential applications such as environmental monitoring, agriculture, and disaster management.
 
-## Table of content
+## Table of contents
 1) [Current Status](#current-status-as-of-april-10-2026)
 2) [Roadmap / Future Work](#roadmap--future-work)
 3) [How to use](#how-to-use)
-4) [Documentation](#documentation)
-5) [Notes](#notes)
+4) [Project structure](#project-structure)
+5) [Documentation](#documentation)
+6) [Notes](#notes)
 
 
 ##  Current Status (as of April 10 2026) 
@@ -58,19 +59,28 @@ Planned improvements include:
 
 * Launch simulation
 
-  * Modeling of launchs
+  * Modeling of launches
   * Use of optuna to generate database for launch selection
 
 ## How to use
 1) Install dependencies:
 
   ```
-  pip install numpy scipy shapely pyvista geopandas optuna cryptography pymysql
+  pip install -r requirements.txt
   ```
 
-2) Generate `territory.geojson`.
-3) Modify `optimization.py` with your constellation parameters and your database user and password.
-4) Run `optimization.py` to minimize mean revisit time or modify and run `main.py` to view ground track and a 3D animation of your constellation.
+2) Generate `territory.geojson` (WGS84 polygon of the region of interest).
+3) Edit the configuration block at the top of `main.py` (single constellation) or `optimization.py` (search ranges).
+4) Run `python main.py` to obtain revisit statistics, heatmaps, the ground track and a 3D animation
+   (`python main.py --no-plots` skips the interactive windows).
+5) Set the Optuna storage and run `python optimization.py` to minimise the mean revisit time:
+
+  ```
+  $env:OPTUNA_STORAGE = "mysql+pymysql://user:password@localhost:3306/optuna_db"   # PowerShell
+  export OPTUNA_STORAGE="mysql+pymysql://user:password@localhost:3306/optuna_db"   # bash
+  ```
+
+6) `python validation.py` reproduces the validation cases and `python -m pytest tests` runs the unit tests.
 
 ### MySQL and Optuna dashboard
 
@@ -79,13 +89,26 @@ If you don't have a MySQL server nor an Optuna dashboard server, both can be cre
 sudo docker run --name optuna-mysql -e MYSQL_ROOT_PASSWORD=password -e MYSQL_DATABASE=optuna_db -p 3306:3306 -d mysql:latest
 ```
 
-After having a MySQL server running run `optimization.py` with your user and password to generate the optuna database. If this step isn't done, the following command will give a database version error.
+After having a MySQL server running, run `optimization.py` with `OPTUNA_STORAGE` pointing to it to generate the optuna database. If this step isn't done, the following command will give a database version error.
 
 ```
 sudo docker run -it --name optuna-dashboard -d --rm -p 8080:8080 ghcr.io/optuna/optuna-dashboard mysql+pymysql://root:password@localhost:3306/optuna_db
 ```
 
 Optuna dashboard will be available at [http://localhost:8080](http://localhost:8080).
+
+## Project structure
+
+| File | Content |
+|:--|:--|
+| `constellation.py` | Constellation definition (planes, phasing) and orbital elements |
+| `propagation.py` | Analytic Kepler propagation, optional secular J2, ECI to ECEF, latitude/longitude |
+| `ephemeris.py` | Epoch, Greenwich sidereal time and Sun direction (astropy) |
+| `coverage.py` | Territory grid, swath geometry, revisit statistics and heatmaps |
+| `simulation.py` | Simulation settings and the coverage pipeline shared by every script |
+| `ground_track.py` / `orbit_animation.py` | 2D ground track and 3D animation (pyvista) |
+| `main.py` / `optimization.py` / `validation.py` | Entry points |
+| `tests/` | Unit tests (pytest) |
 
 ## Documentation
 - [Results validation](./ResultValidation.md)

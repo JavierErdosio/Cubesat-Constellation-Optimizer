@@ -1,101 +1,68 @@
-import numpy as np
-import pyvista as pv
-from stateVector import stateVector
-from TwoBodySolver import SatPoints
-from ThreeDimGraph import ThreeDimGraph as ThreeDimGraph
-from TwoDimPlot import TwoDimPlot
-from revisitTime import revisitTime
+"""Multi-objective constellation optimisation with Optuna (thesis section 3.3.5).
+
+The storage URL is read from the OPTUNA_STORAGE environment variable, e.g.
+    mysql+pymysql://user:password@localhost:3306/optuna_db
+so that credentials are not stored in the source code.
+"""
+
+import os
+
 import optuna
 
-dataBaseUser = ""
-dataBasePassword = ""
-dataBaseURL = "localhost"
-dataBasePort = "3306"
-studyName = "constellationOptimization"
-trials = 500
+from constellation import Constellation, max_eccentricity
+from coverage import TerritoryGrid
+from simulation import Sensor, SimulationSettings, make_timeline, simulate_coverage
+
+STORAGE = os.environ.get("OPTUNA_STORAGE", "mysql+pymysql://root:password@localhost:3306/optuna_db")
+STUDY_NAME = "constellationOptimization_v2"
+TRIALS = 500
+STARTUP_TRIALS = 300  # random trials before the TPE sampler starts modelling
+
+TERRITORY_FILE = "territory.geojson"
+GRID_SPACING_M = 5000
+EPSG = 3857
+
+MAX_ALTITUDE_KM = 1650  # thesis section 3.2
+MIN_COVERAGE_PCT = 95  # trials observing less of the territory are discarded
+SENSOR = Sensor(fov_deg=4.46, passive=True)
+SETTINGS = SimulationSettings(duration_sidereal_days=30, step_s=30)
 
 
-def optimization(trial):
-    #Extras
-    sun = True #If you have a passive sensor set to True
-    terrritoryResolution = 5000 #[meters] distance between dots
-    EPSG = 3857 #EPSG code that better represent the region of study - 3857 is for Web Mercator
+def objective(trial, grid, timeline):
+    sats_per_plane = trial.suggest_int("sats_per_plane", 5, 40)
+    n_planes = trial.suggest_int("n_planes", 3, 10)
+    eccentricity = trial.suggest_float("eccentricity", 0.0, 0.5, step=0.001)
+    periapsis_alt_km = trial.suggest_int("periapsis_alt_km", 600, MAX_ALTITUDE_KM, step=10)
+    inclination_deg = trial.suggest_float("inclination_deg", 41, 90, step=0.1)
+    phasing_arc_deg = trial.suggest_int("phasing_arc_deg", 10, 360, step=5)
 
-    #Variables
-    SatCount = trial.suggest_int('SatCount', 5, 40)
-    orbPlaneCount = trial.suggest_int('orbPlaneCount', 3, 10)
-    
-    e = trial.suggest_float('e', 0.0, 0.5, step=0.001) #[-] Eccentricity
-    
-    hp = trial.suggest_int('hp', 600, 1700,step=10) #[km] Perigee
-    
-    inc = trial.suggest_float('inc',-90,-41,step=0.1) #[deg] Inclination
-    inc = np.deg2rad(inc) #[rad] inclination
-    
-    spaced = trial.suggest_int("Delta theta",10,360,step=5) #[deg]
-    spaced = np.deg2rad(spaced) #[rad]
+    if eccentricity > max_eccentricity(periapsis_alt_km, MAX_ALTITUDE_KM):
+        raise optuna.TrialPruned("apoapsis above the maximum altitude")
 
-    #Constants
-    omega = np.deg2rad(270) #[rad] Argumento del perigeo
-    Re = 6378
-    Rmax = 1700 + Re
-    if e > (Rmax - (hp + Re)) / (Rmax + (hp + Re)):
-        raise optuna.TrialPruned() #Optuna abort
-
-    #Time data
-    simDays = 30
-    hours = 23.93446944*simDays #Sidereal day 
-    steps = 30*60*(2*simDays) #30 seconds and 60 frames per second
-
-    #Satellite
-    cameraAngle = 4.46 #[deg]
-
-    #Orbit
-    RAAN = np.linspace(0, 2*np.pi, orbPlaneCount+1)
-    RAAN = RAAN[0:-1]
-
-    theta = np.linspace(0, spaced, SatCount+1)
-    theta = theta[0:-1]
-
-    #Initial state vector
-    SatRogVog = {}
-
-    for i in range(len(RAAN)):
-        for j in range(len(theta)):
-            SatRogVog["Sat%i%i"%(i,j)] = stateVector(e,hp,inc,RAAN[i],omega,theta[j])
+    constellation = Constellation(n_planes, sats_per_plane, eccentricity, periapsis_alt_km,
+                                  inclination_deg, arg_periapsis_deg=90, phasing_arc_deg=phasing_arc_deg)
+    stats = simulate_coverage(constellation, SENSOR, grid, timeline, SETTINGS)
+    if stats.coverage_pct < MIN_COVERAGE_PCT or not stats.has_revisits:
+        raise optuna.TrialPruned("insufficient coverage")
+    trial.set_user_attr("coverage_pct", stats.coverage_pct)
+    trial.set_user_attr("max_revisit_h", stats.max_h)
+    return stats.filtered_mean_h, sats_per_plane, n_planes, eccentricity, periapsis_alt_km
 
 
+if __name__ == "__main__":
+    # Grid and time line are identical for every trial: build them once.
+    grid = TerritoryGrid.from_geojson(TERRITORY_FILE, GRID_SPACING_M, EPSG)
+    timeline = make_timeline(SETTINGS)
+    study = optuna.create_study(
+        sampler=optuna.samplers.TPESampler(n_startup_trials=STARTUP_TRIALS),
+        directions=["minimize"] * 5,
+        storage=STORAGE,
+        study_name=STUDY_NAME,
+        load_if_exists=True,
+    )
+    study.optimize(lambda trial: objective(trial, grid, timeline), n_trials=TRIALS, n_jobs=-1, gc_after_trial=True)
 
-    #Orbit points
-    Orbits = {}
-    for i in SatRogVog: 
-        points = SatPoints(hours,steps,SatRogVog[i])
-        Orbits["O"+i] = points
-
-    #Ground Track
-    olatlong = TwoDimPlot(hours,steps,Orbits,False)
-
-    #Max and min revisit time
-    mrt,cov =  revisitTime(olatlong,cameraAngle,Orbits,hours/steps,False,sun,terrritoryResolution,EPSG)
-
-    if cov < 95:
-        raise optuna.TrialPruned()
-    
-    if mrt == None:
-        raise optuna.TrialPruned()
-    
-    pv.close_all()
-
-    return(mrt,SatCount,orbPlaneCount,e,hp)
-
-
-#Optuna Optimizer
-samp = optuna.samplers.TPESampler(n_startup_trials=300)
-direc = ["minimize","minimize","minimize","minimize","minimize"]
-opt = optuna.create_study(sampler=samp,directions=direc,storage="mysql+pymysql://%s:%s@%s:%s/optuna_db"%(dataBaseUser,dataBasePassword,dataBaseURL,dataBasePort),study_name=studyName,load_if_exists=True)
-opt.optimize(optimization, n_trials=trials,n_jobs=-1,gc_after_trial=True)
-
-#Results
-print('Best parameters:')
-for key, value in opt.best_params.items():
-    print(f'{key}: {value}')
+    # A multi-objective study has a Pareto front instead of a single best trial.
+    print("Pareto-optimal trials:")
+    for t in study.best_trials:
+        print(f"  #{t.number}: values={t.values}, params={t.params}")
