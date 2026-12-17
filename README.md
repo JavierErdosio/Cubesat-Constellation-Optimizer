@@ -9,7 +9,7 @@ This project focuses on the simulation and analysis of a CubeSat constellation d
 The simulated satellites are equipped with a **multispectral imaging payload**, enabling potential applications such as environmental monitoring, agriculture, and disaster management.
 
 ## Table of contents
-1) [Current Status](#current-status-as-of-april-10-2026)
+1) [Current Status](#current-status-as-of-december-17-2026)
 2) [Roadmap / Future Work](#roadmap--future-work)
 3) [How to use](#how-to-use)
 4) [Project structure](#project-structure)
@@ -17,16 +17,18 @@ The simulated satellites are equipped with a **multispectral imaging payload**, 
 6) [Notes](#notes)
 
 
-##  Current Status (as of April 10 2026) 
+## Current Status (as of December 17 2026)
 
 
 The project currently includes:
 
+* Coverage and revisit time statistics over any territory, with heatmaps (secular J2, real Sun position)
 * Ground track generation
 * 3D orbital visualization (video output)
-* Automatic constellation optimization
+* Automatic constellation optimization with coverage and maximum gap limits
+* Validation against real missions, STK and GMAT
 
-These features allow for basic analysis of satellite coverage and orbital behavior.
+These features allow for the analysis of satellite coverage and orbital behavior.
 
 
 ### Ground Track Visualization

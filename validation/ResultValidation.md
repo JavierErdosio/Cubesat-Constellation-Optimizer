@@ -75,19 +75,21 @@ After running the 3 simulations of each constellation, the following average res
 
 | Constellation | Expected mean revisit time | Simulated mean revisit time |  Error  |
 |:-------------:|:--------------------------:|:---------------------------:|:-------:|
-|    Landsat    |     192 hours              |        191.99 hours         | -0.00 % |
+|    Landsat    |     192 hours              |        191.99 hours         |  0.00 % |
 |    Oceansat   |      48 hours              |         47.95 hours         | -0.11 % |
 |      TRMM     |   $\approx$ 11.5 hours     |         10.79 hours         | -6.18 % |
 
 Notes:
 * Landsat flies the WRS-2 grid (233 revolutions every 16 days). With J2 that repeat cycle is
   closed at 699.6 km in this model, which `validate_missions.py` uses instead of the nominal 705 km;
-  at 705 km the ground track drifts and the error becomes -16 %.
+  at 705 km the ground track drifts and the error becomes -15 %.
 * Sun-synchronous missions are placed at their real node local time (Landsat 10:00 and
   Oceansat-3 12:00 descending node) with `ephemeris.raan_for_ltan`.
 * A single small territory is sensitive to where the ground tracks fall relative to it, i.e. to
-  the epoch. Over six epochs spread through 2026 the errors range from -2.6 to 0.0 % (Landsat),
+  the epoch. Over six dates spread through 2026, starting at 12:00 UTC, the errors range from -2.6 to 0.0 % (Landsat),
   -4.4 to -0.1 % (Oceansat) and -6.2 to +12.2 % (TRMM), with medians of 0.0, -0.1 and -1.8 %.
+  The start time matters too: from 2026-11-30 09:00 UTC, Oceansat gives 24 h (-50 %), because the territory falls
+  within the swath on two consecutive days.
 * `python validation/validate_missions.py --no-j2 --swath snapshot` runs the thesis model (two-body motion,
   instantaneous footprint) with the corrected footprint geometry.
 
