@@ -186,6 +186,8 @@ def test_objective_combines_seasons(monkeypatch):
                "winter": RevisitStats(10, 90.0, 10.0, max_h=25.0, filtered_mean_h=3.0, mean_wait_h=8.0),
                "may": RevisitStats(10, 100.0, 10.0, max_h=50.0, filtered_mean_h=9.0, mean_wait_h=9.0)}
     timelines = {name: SimpleNamespace(name=name, hours=np.array([0.0, 720.0])) for name in results}
+    monkeypatch.setattr(optimization, "MIN_COVERAGE_PCT", 100)
+    monkeypatch.setattr(optimization, "MAX_REVISIT_H", 30)
     monkeypatch.setattr(optimization, "simulate_coverage",
                         lambda c, sensor, grid, timeline, settings: results[timeline.name])
     study = optuna.create_study(directions=["minimize"] * 5)
@@ -196,3 +198,14 @@ def test_objective_combines_seasons(monkeypatch):
     assert trial.user_attrs["max_revisit_h"] == pytest.approx(50.0)
     assert trial.user_attrs["coverage_pct"] == pytest.approx(90.0)
     assert trial.user_attrs["constraints"] == pytest.approx([10.0, 20.0])  # winter coverage and May gap fail
+
+
+def test_sun_direction_matches_gmat():
+    """Earth-fixed Sun longitude and latitude [deg] computed by GMAT R2026a for the same instant."""
+    from ephemeris import build_timeline
+
+    timeline = build_timeline("2026-05-21T12:00:00", 60.0, 60.0)
+    sun = eci_to_ecef(timeline.sun_eci[None, :, :], timeline.gmst)
+    lat, lon = geocentric_lat_lon(sun)
+    assert lon[0, 0] == pytest.approx(-0.846, abs=0.01)
+    assert lat[0, 0] == pytest.approx(20.247, abs=0.01)

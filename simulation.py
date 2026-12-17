@@ -1,4 +1,4 @@
-"""End-to-end coverage simulation shared by main.py, optimization.py and validation.py."""
+"""End-to-end coverage simulation shared by main.py, optimization.py and the validation scripts."""
 
 from dataclasses import dataclass
 

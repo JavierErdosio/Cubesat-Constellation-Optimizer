@@ -5,24 +5,29 @@ expected revisit time, as the thesis requires at least 20) and the filtered
 mean revisit times are averaged.
 
 Usage:
-    python validation.py                          # all missions, default settings
-    python validation.py trmm --days 12 15        # one mission, custom durations
-    python validation.py --no-j2 --swath snapshot # thesis model (two-body, instantaneous footprint)
+    python validation/validate_missions.py                          # all missions, default settings
+    python validation/validate_missions.py trmm --days 12 15        # one mission, custom durations
+    python validation/validate_missions.py --no-j2 --swath snapshot # thesis model (two-body, instantaneous footprint)
 """
 
 import argparse
+import sys
 from dataclasses import replace
+from pathlib import Path
 from time import perf_counter
 
 import numpy as np
 
-from constellation import Constellation
-from coverage import TerritoryGrid
-from ephemeris import raan_for_ltan
-from propagation import repeat_ground_track_altitude
-from simulation import Sensor, SimulationSettings, make_timeline, simulate_coverage
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
-TERRITORY_FILE = "territories/puerto_rico.geojson"
+from constellation import Constellation  # noqa: E402
+from coverage import TerritoryGrid  # noqa: E402
+from ephemeris import raan_for_ltan  # noqa: E402
+from propagation import repeat_ground_track_altitude  # noqa: E402
+from simulation import Sensor, SimulationSettings, make_timeline, simulate_coverage  # noqa: E402
+
+TERRITORY_FILE = ROOT / "territories" / "puerto_rico.geojson"
 GRID_SPACING_M = 5000
 EPSG = 3857
 DURATION_FACTORS = (20, 25, 30)  # simulated time / expected revisit time

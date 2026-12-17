@@ -80,7 +80,7 @@ Planned improvements include:
   export OPTUNA_STORAGE="mysql+pymysql://user:password@localhost:3306/optuna_db"   # bash
   ```
 
-6) `python validation.py` reproduces the validation cases and `python -m pytest tests` runs the unit tests.
+6) `python -m pytest tests` runs the unit tests. The validation scripts are described in [validation/ResultValidation.md](./validation/ResultValidation.md).
 
 ### MySQL and Optuna dashboard
 
@@ -107,12 +107,13 @@ Optuna dashboard will be available at [http://localhost:8080](http://localhost:8
 | `coverage.py` | Territory grid, swath geometry, revisit statistics and heatmaps |
 | `simulation.py` | Simulation settings and the coverage pipeline shared by every script |
 | `ground_track.py` / `orbit_animation.py` | 2D ground track (matplotlib) and 3D animation (pyvista) |
-| `main.py` / `optimization.py` / `validation.py` | Entry points |
+| `main.py` / `optimization.py` | Entry points |
+| `validation/` | Comparison with real missions, published STK results and GMAT: scripts and results |
 | `territories/` | Example territories (mainland Argentina, Puerto Rico) |
 | `tests/` | Unit tests (pytest) |
 
 ## Documentation
-- [Results validation](./ResultValidation.md)
+- [Results validation](./validation/ResultValidation.md)
 
 ## Notes
 

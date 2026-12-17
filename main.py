@@ -16,7 +16,7 @@ GRID_SPACING_M = 5000  # distance between grid points
 EPSG = 3857  # projected CRS used to build the grid (3857 = Web Mercator)
 
 # Mission constraints
-MAX_ALTITUDE_KM = 1650  # limited by the sensor spatial resolution
+MAX_ALTITUDE_KM = 1500  # e.g. limited by the sensor spatial resolution
 
 CONSTELLATION = Constellation(
     n_planes=1,

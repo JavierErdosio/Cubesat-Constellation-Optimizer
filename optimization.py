@@ -35,14 +35,15 @@ TERRITORY_FILE = "territory.geojson"  # WGS84 polygon
 GRID_SPACING_M = 40000  # distance between grid points; a coarse grid keeps every trial fast
 EPSG = 3857  # projected CRS used to build the grid (3857 = Web Mercator); prefer a local one
 
-MAX_ALTITUDE_KM = 1650  # limited by the sensor spatial resolution
-MIN_COVERAGE_PCT = 100  # trials observing less of the territory are infeasible
-MAX_REVISIT_H = 30  # trials leaving any point unobserved for longer are infeasible
+MAX_ALTITUDE_KM = 1500  # e.g. limited by the sensor spatial resolution
+MIN_COVERAGE_PCT = 95  # trials observing less of the territory are infeasible
+MAX_REVISIT_H = 48  # trials leaving any point unobserved for longer are infeasible
 SENSOR = Sensor(fov_deg=20, passive=True)
 SETTINGS = SimulationSettings(duration_sidereal_days=30, step_s=30)
 # Start of each simulation (UTC). Solstices of the southern hemisphere: swap the names for the northern one.
 EPOCHS = {"summer": "2026-12-21T12:00:00", "winter": "2026-06-21T12:00:00"}
-CHECK_EPOCHS = {"may": "2026-05-21T12:00:00"}  # only for the constraints; add the worst months of your mission
+# Other epochs where only the constraints are checked, e.g. the worst months: {"may": "2026-05-21T12:00:00"}
+CHECK_EPOCHS = {}
 
 
 def objective(trial, grid, timelines):

@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import shapely
 from pyproj import Transformer
-from scipy.spatial import cKDTree
+from scipy.spatial import KDTree
 
 from constellation import R_EARTH_KM
 
@@ -35,7 +35,7 @@ class TerritoryGrid:
     unit: np.ndarray  # grid points as unit vectors (Earth-fixed), shape (N, 3)
     center: np.ndarray  # unit vector of the grid centroid
     radius: float  # angular radius [rad] of the smallest cap around ``center`` holding the grid
-    tree: cKDTree
+    tree: KDTree
 
     @classmethod
     def from_geojson(cls, path, spacing_m, epsg):
@@ -54,7 +54,7 @@ class TerritoryGrid:
         center = unit.mean(axis=0)
         center /= np.linalg.norm(center)
         radius = float(np.arccos(np.clip(unit @ center, -1.0, 1.0)).max())
-        return cls(territory, xy, np.column_stack((lon, lat)), unit, center, radius, cKDTree(unit))
+        return cls(territory, xy, np.column_stack((lon, lat)), unit, center, radius, KDTree(unit))
 
     def __len__(self):
         return len(self.xy)
