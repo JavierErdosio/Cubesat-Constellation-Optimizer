@@ -1,7 +1,7 @@
 """2D ground-track plot over an Earth texture."""
 
+import matplotlib.pyplot as plt
 import numpy as np
-import pyvista as pv
 
 from propagation import eci_to_ecef, geocentric_lat_lon
 
@@ -17,19 +17,20 @@ def break_at_antimeridian(lat, lon):
     return np.insert(lat, jumps, np.nan), np.insert(lon, jumps, np.nan)
 
 
-def plot_ground_track(lat, lon, labels, texture="earth_texture.jpg", screenshot=None):
-    pv.global_theme.transparent_background = True
-    plotter = pv.Plotter(title="Ground Track", off_screen=screenshot is not None)
-    chart = pv.Chart2D()
-    chart.background_texture = pv.read_texture(texture)
-    chart.x_range = [-180, 180]
-    chart.y_range = [-90, 90]
-    for la, lo, label in zip(lat, lon, labels):
+def plot_ground_track(lat, lon, labels, planes=None, texture="earth_texture.jpg", screenshot=None):
+    """Draw the tracks over an equirectangular Earth map, one colour per entry of ``planes``."""
+    planes = np.arange(len(labels)) if planes is None else np.asarray(planes)
+    fig, ax = plt.subplots(figsize=(16, 8), num="Ground Track")
+    ax.imshow(plt.imread(texture), extent=[-180, 180, -90, 90], aspect="equal")
+    for la, lo, label, plane in zip(lat, lon, labels, planes):
         la, lo = break_at_antimeridian(la, lo)
-        chart.line(lo, la, width=2, label=label)
-    plotter.add_chart(chart)
+        ax.plot(lo, la, linewidth=1, color=plt.cm.tab10(int(plane) % 10), label=label)
+    ax.set(xlim=(-180, 180), ylim=(-90, 90), xlabel="Longitude [deg]", ylabel="Latitude [deg]",
+           xticks=range(-180, 181, 30), yticks=range(-90, 91, 30))
+    ax.grid(alpha=0.4)
+    ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5), fontsize=7)
     if screenshot:
-        plotter.screenshot(screenshot, window_size=[1920, 960])
-        plotter.close()
+        fig.savefig(screenshot, dpi=150, bbox_inches="tight")
     else:
-        plotter.show(window_size=[1920, 960], title="Ground Track")
+        plt.show()
+    plt.close(fig)

@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -132,7 +133,7 @@ def test_optimization_survives_mostly_infeasible_trials(monkeypatch):
 
     def fake_simulation(constellation, *_):
         assert constellation.apoapsis_alt_km <= optimization.MAX_ALTITUDE_KM + 1e-6
-        if constellation.n_sats > 250:
+        if constellation.n_sats > 60:
             return RevisitStats(10, 100.0, 10.0, max_h=10.0, filtered_mean_h=1.0,
                                 mean_wait_h=500 / constellation.n_sats)
         return RevisitStats(10, 20.0, 10.0)  # little coverage and no revisits
@@ -141,12 +142,12 @@ def test_optimization_survives_mostly_infeasible_trials(monkeypatch):
         hours = np.array([0.0, 720.0])
 
     monkeypatch.setattr(optimization, "simulate_coverage", fake_simulation)
-    sampler = optuna.samplers.TPESampler(n_startup_trials=30, seed=0, constraints_func=optimization.coverage_constraint)
+    sampler = optuna.samplers.TPESampler(n_startup_trials=30, seed=0, constraints_func=optimization.design_constraints)
     study = optuna.create_study(sampler=sampler, directions=["minimize"] * 5)
-    study.optimize(lambda trial: optimization.objective(trial, None, FakeTimeline()), n_trials=60)
+    study.optimize(lambda trial: optimization.objective(trial, None, {"summer": FakeTimeline()}), n_trials=60)
     assert len(study.trials) == 60
     assert study.best_trials
-    assert all(t.params["n_planes"] * t.params["sats_per_plane"] > 250 for t in study.best_trials)
+    assert all(t.params["n_planes"] * t.params["sats_per_plane"] > 60 for t in study.best_trials)
 
 
 @pytest.mark.parametrize("epoch", ["2000-01-01T12:00:00", "2026-11-30T09:00:00", "2035-06-01T00:00:00"])
@@ -172,3 +173,26 @@ def test_mean_wait_prefers_evenly_spread_observations():
     assert stats["spread"].mean_wait_h == pytest.approx(4.8 / 2)
     assert stats["train"].mean_wait_h == pytest.approx((4 * 0.2**2 + 23.2**2) / (2 * 24))
     assert stats["train"].filtered_mean_h < stats["spread"].filtered_mean_h  # the thesis filter ranks them backwards
+
+
+def test_objective_combines_seasons(monkeypatch):
+    """The wait is averaged over the solstices; coverage and maximum gap are the worst of every epoch."""
+    import optuna
+
+    import optimization
+    from coverage import RevisitStats
+
+    results = {"summer": RevisitStats(10, 100.0, 10.0, max_h=20.0, filtered_mean_h=1.0, mean_wait_h=4.0),
+               "winter": RevisitStats(10, 90.0, 10.0, max_h=25.0, filtered_mean_h=3.0, mean_wait_h=8.0),
+               "may": RevisitStats(10, 100.0, 10.0, max_h=50.0, filtered_mean_h=9.0, mean_wait_h=9.0)}
+    timelines = {name: SimpleNamespace(name=name, hours=np.array([0.0, 720.0])) for name in results}
+    monkeypatch.setattr(optimization, "simulate_coverage",
+                        lambda c, sensor, grid, timeline, settings: results[timeline.name])
+    study = optuna.create_study(directions=["minimize"] * 5)
+    study.optimize(lambda trial: optimization.objective(trial, None, timelines), n_trials=1)
+    trial = study.trials[0]
+    assert trial.values[0] == pytest.approx(6.0)
+    assert trial.user_attrs["mean_wait_winter_h"] == pytest.approx(8.0)
+    assert trial.user_attrs["max_revisit_h"] == pytest.approx(50.0)
+    assert trial.user_attrs["coverage_pct"] == pytest.approx(90.0)
+    assert trial.user_attrs["constraints"] == pytest.approx([10.0, 20.0])  # winter coverage and May gap fail

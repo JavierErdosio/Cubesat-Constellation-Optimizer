@@ -9,13 +9,14 @@ from ground_track import ground_track, plot_ground_track
 from orbit_animation import animate_constellation
 from simulation import Sensor, SimulationSettings, make_timeline, propagate_constellation, simulate_coverage
 
-# Territory
+# Example configuration: replace it with your own mission.
+# Territory (WGS84 polygon)
 TERRITORY_FILE = "territory.geojson"
 GRID_SPACING_M = 5000  # distance between grid points
 EPSG = 3857  # projected CRS used to build the grid (3857 = Web Mercator)
 
 # Mission constraints
-MAX_ALTITUDE_KM = 1650  # limited by the sensor spatial resolution (thesis section 3.2)
+MAX_ALTITUDE_KM = 1650  # limited by the sensor spatial resolution
 
 CONSTELLATION = Constellation(
     n_planes=1,
@@ -30,6 +31,7 @@ SENSOR = Sensor(fov_deg=90, passive=True)
 SETTINGS = SimulationSettings(duration_sidereal_days=30, step_s=30)
 
 # Visualisation
+GROUND_TRACK_HOURS = 24  # length of the plotted ground track (None = the whole simulation)
 ANIMATION_STRIDE = 10  # draw one of every N time samples in the 3D animation
 VIDEO_FILE = None  # e.g. "satelite.mp4" to record the animation instead of showing it
 
@@ -54,7 +56,8 @@ def main(plots=True):
         r_eci = propagate_constellation(c, timeline, SETTINGS.j2)
         lat, lon = ground_track(r_eci, timeline.gmst)
         labels = [f"P{p}S{s}" for p, s in zip(c.elements().plane, c.elements().slot)]
-        plot_ground_track(lat, lon, labels)
+        n = None if GROUND_TRACK_HOURS is None else int(GROUND_TRACK_HOURS * 3600 / SETTINGS.step_s) + 1
+        plot_ground_track(lat[:, :n], lon[:, :n], labels, planes=c.elements().plane)
         animate_constellation(r_eci, timeline, c, SENSOR.fov_deg, stride=ANIMATION_STRIDE, video=VIDEO_FILE)
 
 

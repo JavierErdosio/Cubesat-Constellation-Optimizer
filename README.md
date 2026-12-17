@@ -69,8 +69,8 @@ Planned improvements include:
   pip install -r requirements.txt
   ```
 
-2) Provide the region of interest as a WGS84 polygon: `main.py` reads `territory.geojson` and `optimization.py` reads `territories/argentina.geojson` (set by `TERRITORY_FILE` in each script).
-3) Edit the configuration block at the top of `main.py` (single constellation) or `optimization.py` (search ranges).
+2) Provide the region of interest as a WGS84 polygon named `territory.geojson`, or point `TERRITORY_FILE` to one of the examples in `territories/`.
+3) The scripts ship with example values: edit the configuration block at the top of `main.py` (single constellation) or `optimization.py` (sensor, limits, epochs) and the search ranges in `objective`. For Argentina, use `EPSG = 5343`.
 4) Run `python main.py` to obtain revisit statistics, heatmaps, the ground track and a 3D animation
    (`python main.py --no-plots` skips the interactive windows).
 5) Set the Optuna storage and run `python optimization.py` to minimise the mean wait for the next observation:
@@ -106,8 +106,9 @@ Optuna dashboard will be available at [http://localhost:8080](http://localhost:8
 | `ephemeris.py` | Epoch, Greenwich sidereal time and Sun direction (astropy) |
 | `coverage.py` | Territory grid, swath geometry, revisit statistics and heatmaps |
 | `simulation.py` | Simulation settings and the coverage pipeline shared by every script |
-| `ground_track.py` / `orbit_animation.py` | 2D ground track and 3D animation (pyvista) |
+| `ground_track.py` / `orbit_animation.py` | 2D ground track (matplotlib) and 3D animation (pyvista) |
 | `main.py` / `optimization.py` / `validation.py` | Entry points |
+| `territories/` | Example territories (mainland Argentina, Puerto Rico) |
 | `tests/` | Unit tests (pytest) |
 
 ## Documentation
