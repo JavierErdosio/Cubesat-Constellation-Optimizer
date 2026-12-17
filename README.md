@@ -44,7 +44,7 @@ Interactive 3D visualization built using `pyvista`, exported as a video:
 ![3D Orbit Visualization](assets/satelite.gif)
 
 ### Optuna optimization
-Use of Optuna Library to minimize mean revisit time and creation of database with MySQL in order to display results with Optuna Dashboard 
+Use of Optuna Library to minimize the mean wait for the next observation and creation of database with MySQL in order to display results with Optuna Dashboard 
 
 ![Optuna screenshot](assets/optuna.png)
 
@@ -69,11 +69,11 @@ Planned improvements include:
   pip install -r requirements.txt
   ```
 
-2) Generate `territory.geojson` (WGS84 polygon of the region of interest).
+2) Provide the region of interest as a WGS84 polygon: `main.py` reads `territory.geojson` and `optimization.py` reads `territories/argentina.geojson` (set by `TERRITORY_FILE` in each script).
 3) Edit the configuration block at the top of `main.py` (single constellation) or `optimization.py` (search ranges).
 4) Run `python main.py` to obtain revisit statistics, heatmaps, the ground track and a 3D animation
    (`python main.py --no-plots` skips the interactive windows).
-5) Set the Optuna storage and run `python optimization.py` to minimise the mean revisit time:
+5) Set the Optuna storage and run `python optimization.py` to minimise the mean wait for the next observation:
 
   ```
   $env:OPTUNA_STORAGE = "mysql+pymysql://user:password@localhost:3306/optuna_db"   # PowerShell

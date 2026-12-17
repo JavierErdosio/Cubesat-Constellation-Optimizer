@@ -181,6 +181,7 @@ class RevisitStats:
     mean_h: float = np.nan
     filtered_mean_h: float = np.nan  # mean after the interquartile-range filter
     min_h: float = np.nan
+    mean_wait_h: float = np.nan  # expected time until the next observation from a random instant
     point_max_h: np.ndarray = None
     point_mean_h: np.ndarray = None  # per-point filtered mean
     point_min_h: np.ndarray = None
@@ -203,6 +204,7 @@ class RevisitStats:
         print("Mean revisit time (observed area): %.2f hours" % self.mean_h)
         print("Filtered mean revisit time (observed area): %.2f hours" % self.filtered_mean_h)
         print("Min revisit time (observed area): %.2f hours" % self.min_h)
+        print("Mean wait for the next observation (observed area): %.2f hours" % self.mean_wait_h)
 
 
 def revisit_statistics(acc, dt_h, min_gap_h=0.033, iqr_factor=0.5):
@@ -210,6 +212,12 @@ def revisit_statistics(acc, dt_h, min_gap_h=0.033, iqr_factor=0.5):
 
     Outliers are removed from the mean with the interquartile-range rule
     (thesis Eq. 3.7): [Q1 - f IQR, Q3 + f IQR], lower bound clipped at 0.
+
+    The mean wait is sum(g^2) / (2 sum(g)) over every gap g: a random instant falls
+    in a gap with probability proportional to g and then waits g / 2 on average.
+    Unlike the filtered mean, it penalises satellites that pass close together and
+    then leave a long gap. Points without revisits have no gaps, so it must be read
+    together with the coverage percentage.
     """
     n = acc.n_points
     stats = RevisitStats(n, 100.0 * acc.observed.sum() / n, 100.0 * acc.max_simultaneous / n)
@@ -230,6 +238,7 @@ def revisit_statistics(acc, dt_h, min_gap_h=0.033, iqr_factor=0.5):
     stats.mean_h = gaps.mean()
     stats.filtered_mean_h = gaps[inlier].mean()
     stats.min_h = gaps.min()
+    stats.mean_wait_h = (gaps**2).sum() / (2.0 * gaps.sum())
 
     stats.point_max_h = np.full(n, np.nan)
     stats.point_min_h = np.full(n, np.nan)

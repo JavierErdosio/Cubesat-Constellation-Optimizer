@@ -133,7 +133,8 @@ def test_optimization_survives_mostly_infeasible_trials(monkeypatch):
     def fake_simulation(constellation, *_):
         assert constellation.apoapsis_alt_km <= optimization.MAX_ALTITUDE_KM + 1e-6
         if constellation.n_sats > 250:
-            return RevisitStats(10, 100.0, 10.0, max_h=10.0, filtered_mean_h=500 / constellation.n_sats)
+            return RevisitStats(10, 100.0, 10.0, max_h=10.0, filtered_mean_h=1.0,
+                                mean_wait_h=500 / constellation.n_sats)
         return RevisitStats(10, 20.0, 10.0)  # little coverage and no revisits
 
     class FakeTimeline:
@@ -155,3 +156,19 @@ def test_timeline_accepts_any_epoch(epoch):
 
     timeline = build_timeline(epoch, 3600.0, 60.0)
     assert np.allclose(np.linalg.norm(timeline.sun_eci, axis=1), 1.0)
+
+
+def test_mean_wait_prefers_evenly_spread_observations():
+    """Five passes per day, clustered or spread: same mean gap, very different wait."""
+    day = 240  # steps of 0.1 h
+    starts = {"train": np.array([0, 2, 4, 6, 8]), "spread": np.array([0, 48, 96, 144, 192])}
+    stats = {}
+    for name, passes in starts.items():
+        acc = RevisitAccumulator(n_points=1, n_steps=11 * day)
+        k = np.r_[(passes + day * np.arange(10)[:, None]).ravel(), 10 * day]
+        acc.add(k, np.zeros_like(k))
+        stats[name] = revisit_statistics(acc, dt_h=0.1)
+    assert stats["train"].mean_h == pytest.approx(stats["spread"].mean_h)
+    assert stats["spread"].mean_wait_h == pytest.approx(4.8 / 2)
+    assert stats["train"].mean_wait_h == pytest.approx((4 * 0.2**2 + 23.2**2) / (2 * 24))
+    assert stats["train"].filtered_mean_h < stats["spread"].filtered_mean_h  # the thesis filter ranks them backwards
