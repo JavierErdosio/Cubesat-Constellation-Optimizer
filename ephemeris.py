@@ -10,7 +10,10 @@ from astropy.utils import iers
 
 # Use the IERS tables bundled with astropy: no network access during long
 # optimisation runs; epochs outside the tables only lose sub-second UT1 accuracy.
+# auto_max_age = None accepts predictions from old tables; otherwise astropy raises
+# an error for future epochs once the installed tables are more than 30 days old.
 iers.conf.auto_download = False
+iers.conf.auto_max_age = None
 iers.conf.iers_degraded_accuracy = "warn"
 
 SIDEREAL_DAY_S = 86164.0905

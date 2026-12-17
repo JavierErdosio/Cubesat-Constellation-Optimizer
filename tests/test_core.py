@@ -121,3 +121,37 @@ def test_raan_for_ltan_near_march_equinox():
     # The Sun is close to the vernal equinox direction, so a noon node has RAAN ~ 0 and 18:00 ~ 90 deg.
     assert np.cos(np.deg2rad(raan_for_ltan("2026-03-20T14:46:00", 12.0))) == pytest.approx(1, abs=1e-3)
     assert raan_for_ltan("2026-03-20T14:46:00", 18.0) == pytest.approx(90, abs=0.5)
+
+
+def test_optimization_survives_mostly_infeasible_trials(monkeypatch):
+    """Regression: the multi-objective TPE sampler crashed when most trials were pruned."""
+    import optuna
+
+    import optimization
+    from coverage import RevisitStats
+
+    def fake_simulation(constellation, *_):
+        assert constellation.apoapsis_alt_km <= optimization.MAX_ALTITUDE_KM + 1e-6
+        if constellation.n_sats > 250:
+            return RevisitStats(10, 100.0, 10.0, max_h=10.0, filtered_mean_h=500 / constellation.n_sats)
+        return RevisitStats(10, 20.0, 10.0)  # little coverage and no revisits
+
+    class FakeTimeline:
+        hours = np.array([0.0, 720.0])
+
+    monkeypatch.setattr(optimization, "simulate_coverage", fake_simulation)
+    sampler = optuna.samplers.TPESampler(n_startup_trials=30, seed=0, constraints_func=optimization.coverage_constraint)
+    study = optuna.create_study(sampler=sampler, directions=["minimize"] * 5)
+    study.optimize(lambda trial: optimization.objective(trial, None, FakeTimeline()), n_trials=60)
+    assert len(study.trials) == 60
+    assert study.best_trials
+    assert all(t.params["n_planes"] * t.params["sats_per_plane"] > 250 for t in study.best_trials)
+
+
+@pytest.mark.parametrize("epoch", ["2000-01-01T12:00:00", "2026-11-30T09:00:00", "2035-06-01T00:00:00"])
+def test_timeline_accepts_any_epoch(epoch):
+    """Regression: astropy rejected future epochs when the installed IERS tables were old."""
+    from ephemeris import build_timeline
+
+    timeline = build_timeline(epoch, 3600.0, 60.0)
+    assert np.allclose(np.linalg.norm(timeline.sun_eci, axis=1), 1.0)
